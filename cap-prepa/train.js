@@ -25,7 +25,7 @@
   const c=getChapter();if(!c)return;const bad=[];c.questions.forEach((s,i)=>{if(s==='bad')bad.push(i);});
   qa('.q').forEach(b=>{const e=c.info&&c.info[b.dataset.question];if(e&&(e.n||e.r)){b.classList.add('has-note');b.title+=` · ${[reasonLabel(e.r),e.n].filter(Boolean).join(' — ')}`;}});
   if(!bad.length)return;
-  q('#detail').insertAdjacentHTML('beforeend',`<section class="err-list"><h3>À retravailler <span class="muted">${bad.length}</span></h3>${bad.map(i=>{const e=(c.info&&c.info[i])||{};return `<div class="err-row"><div><b>${label(c,i)}</b>${e.r?`<span class="reason">${escapeHTML(reasonLabel(e.r))}</span>`:''}${e.n?`<p>${escapeHTML(e.n)}</p>`:''}</div><button class="icon-btn" data-note="${i}" aria-label="Modifier la note">✎ Note</button></div>`;}).join('')}</section>`);
+  (q('#detail .page-side')||q('#detail')).insertAdjacentHTML('beforeend',`<section class="err-list"><h3>À retravailler <span class="muted">${bad.length}</span></h3>${bad.map(i=>{const e=(c.info&&c.info[i])||{};return `<div class="err-row"><div><b>${label(c,i)}</b>${e.r?`<span class="reason">${escapeHTML(reasonLabel(e.r))}</span>`:''}${e.n?`<p>${escapeHTML(e.n)}</p>`:''}</div><button class="icon-btn" data-note="${i}" aria-label="Modifier la note">✎ Note</button></div>`;}).join('')}</section>`);
   qa('[data-note]').forEach(b=>b.onclick=()=>openNote(c.id,Number(b.dataset.note)));
  }
  renderDetail=function(){baseDetail.apply(this,arguments);errorList();};
@@ -49,6 +49,7 @@
   }
  }
  render=function(){baseRender.apply(this,arguments);trainRender();};
+ renderDetail=(base=>function(){base.apply(this,arguments);const c=getChapter(),bc=q('#breadcrumb');if(c&&bc&&document.body.classList.contains('m-detail'))bc.textContent=c.subject+(c.group?' / '+c.group:'')+' / '+c.name;})(renderDetail);
   q('#mobileReview').onclick=()=>{setView('Tous',true);goStudy();};
  render();
 })();
