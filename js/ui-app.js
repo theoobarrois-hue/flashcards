@@ -52,6 +52,7 @@
     }
   }
   function onRoute() {
+    if (UI.closeFeed) UI.closeFeed(true);
     route = parseRoute();
     if (route.v === 'folder' && !FC.folder(route.id)) { route = { v: 'lib' }; history.replaceState(null, '', '#/'); }
     if (route.v === 'set' && !FC.set(route.id)) { route = { v: 'lib' }; history.replaceState(null, '', '#/'); }
@@ -272,7 +273,7 @@
     var title = isDue ? R.title : set ? set.title : '';
     return '<div class="page rv" id="rv"><div class="rv-top"><button type="button" class="backbtn" data-act="' + backAct + '"' + backId + '>' + ic('chevL', 20, 2.6) + '<span>' + esc(backLabel) + '</span></button>' +
       '<div class="rv-crumb" id="rvSub">' + esc(crumb) + '</div>' +
-      '<div class="rv-actions"><button type="button" class="btn sm" data-act="edit" aria-label="Modifier la carte">' + ic('edit', 15, 2) + '<span class="lbl">Modifier la carte</span></button>' +
+      '<div class="rv-actions"><button type="button" class="btn sm feedbtn" data-act="feed" aria-label="Mode fil">' + ic('feed', 15, 2) + '<span>Fil</span></button><button type="button" class="btn sm" data-act="edit" aria-label="Modifier la carte">' + ic('edit', 15, 2) + '<span class="lbl">Modifier la carte</span></button>' +
       (set ? '<button type="button" class="btn sm" data-act="addCard" aria-label="Ajouter une carte">' + ic('plus', 14, 2.6) + '<span>Carte</span></button><button type="button" class="iconbtn" data-act="setMenu" data-id="' + set.id + '" aria-label="Actions du jeu">' + ic('more', 20) + '</button>' : '') + '</div></div>' +
       (set ? '<div class="segwrap"><div class="segs" id="rvTabs" role="tablist">' + tabsHTML(set) + '</div></div>' : '') +
       '<div class="rv-body"><div class="rv-title"><h1 id="rvTitle">' + esc(title) + '</h1><span class="rv-r"><button type="button" class="shufbtn' + (SHUF.on ? ' on' : '') + '" data-act="shuffle" id="shufBtn" aria-pressed="' + SHUF.on + '">' + ic('shuffle', 15, 2.2) + '<span>Mélanger</span></button><span id="counter" aria-live="polite"></span></span></div>' +
@@ -438,6 +439,19 @@
     if (UI.toast) UI.toast(SHUF.on ? 'Cartes mélangées' : 'Ordre d’origine');
   }
 
+  function openFeed() {
+    if (!R || !R.list.length) return;
+    var set = R.kind === 'set' ? FC.set(R.setId) : null;
+    UI.openFeed(R.list, R.idx, {
+      title: R.kind === 'due' ? R.title : set ? set.title : 'Mes erreurs',
+      onClose: function (i) {
+        if (!R) return;
+        R.idx = Math.min(Math.max(i, 0), R.list.length - 1);
+        R.flipped = false; R.done = false; R.sig = '';
+        paintCard();
+      }
+    });
+  }
   function nav(d) {
     if (!R) return;
     var i = R.idx + d;
@@ -942,6 +956,7 @@
       case 'folderMenu': folderMenu(id); break;
       case 'setMenu': setMenu(id); break;
       case 'shuffle': toggleShuffle(); break;
+      case 'feed': openFeed(); break;
       case 'prev': nav(-1); break;
       case 'next': nav(1); break;
       case 'flip': flip(); break;
@@ -990,7 +1005,7 @@
     }
   }
 
-  FC.VERSION = 'v44';
+  FC.VERSION = 'v45';
   function refreshApp() {
     var done = function () { location.reload(); };
     var p = Promise.resolve();
