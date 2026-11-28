@@ -451,6 +451,45 @@
     touch();
     return true;
   };
+
+  /* ---------- Ordre (dossiers / jeux) ---------- */
+  function siblingsOf(kind, id) {
+    if (kind === 'folder') { var f = FC.folder(id); return f ? FC.children(f.parent || null) : []; }
+    var s = FC.set(id); return s ? FC.setsIn(s.folder || null) : [];
+  }
+  /* place l'élément avant `beforeId` (ou à la fin si null) parmi ses frères */
+  FC.placeItem = function (kind, id, beforeId) {
+    var list = siblingsOf(kind, id).filter(function (x) { return x.id !== id; });
+    var me = kind === 'folder' ? FC.folder(id) : FC.set(id);
+    if (!me) return false;
+    var at = list.length;
+    if (beforeId) list.forEach(function (x, i) { if (x.id === beforeId) at = i; });
+    list.splice(at, 0, me);
+    list.forEach(function (x, i) { x.order = (i + 1) * 1000; });
+    touch();
+    return true;
+  };
+  FC.shiftItem = function (kind, id, dir) {
+    var list = siblingsOf(kind, id), i = -1;
+    list.forEach(function (x, k) { if (x.id === id) i = k; });
+    if (i < 0) return false;
+    var j = i + dir;
+    if (j < 0 || j >= list.length) return false;
+    var before = dir < 0 ? list[j].id : (list[j + 1] ? list[j + 1].id : null);
+    return FC.placeItem(kind, id, before);
+  };
+  FC.canShift = function (kind, id, dir) {
+    var list = siblingsOf(kind, id), i = -1;
+    list.forEach(function (x, k) { if (x.id === id) i = k; });
+    return i >= 0 && i + dir >= 0 && i + dir < list.length;
+  };
+  FC.moveCards = function (setId, cardIds, chId) {
+    var s = FC.set(setId), n = 0;
+    if (!s) return 0;
+    s.cards.forEach(function (c) { if (cardIds.indexOf(c.id) >= 0) { c.ch = chId; n++; } });
+    if (n) touch();
+    return n;
+  };
   FC.deleteFolder = function (id) {
     var ids = FC.descendants(id);
     state.folders = state.folders.filter(function (f) { return ids.indexOf(f.id) < 0; });

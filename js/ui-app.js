@@ -15,6 +15,7 @@
     var p = (location.hash || '').replace(/^#/, '').split('/').filter(Boolean);
     if (!p.length) return { v: 'lib' };
     if (p[0] === 'f' && p[1]) return { v: 'folder', id: p[1] };
+    if (p[0] === 'c' && p[1]) return { v: 'cards', id: p[1] };
     if (p[0] === 's' && p[1]) return { v: 'set', id: p[1], tab: p[2] || null };
     if (p[0] === 'due') return p[1] ? { v: 'dueRun', key: p[1] === 'all' ? 'all' : p[1] + ':' + (p[2] || '') } : { v: 'due' };
     return { v: 'lib' };
@@ -55,7 +56,7 @@
     if (UI.closeFeed) UI.closeFeed(true);
     route = parseRoute();
     if (route.v === 'folder' && !FC.folder(route.id)) { route = { v: 'lib' }; history.replaceState(null, '', '#/'); }
-    if (route.v === 'set' && !FC.set(route.id)) { route = { v: 'lib' }; history.replaceState(null, '', '#/'); }
+    if ((route.v === 'set' || route.v === 'cards') && !FC.set(route.id)) { route = { v: 'lib' }; history.replaceState(null, '', '#/'); }
     R = null;
     if (route.v === 'set' || route.v === 'errors' || route.v === 'dueRun') buildSession();
     if (route.v !== 'lib') Q = '';
@@ -82,7 +83,7 @@
     var open = {};
     var id = null;
     if (route.v === 'folder') id = route.id;
-    else if (route.v === 'set') id = (FC.set(route.id) || {}).folder;
+    else if (route.v === 'set' || route.v === 'cards') id = (FC.set(route.id) || {}).folder;
     FC.path(id).forEach(function (f) { open[f.id] = true; });
     return open;
   }
@@ -91,14 +92,14 @@
     var out = '';
     var st = FC.get();
     FC.children(parent).forEach(function (f) {
-      var kids = FC.children(f.id), sets = FC.setsIn(f.id);
+      var kids = FC.children(f.id), sets = FC.setsIn(f.id).filter(function (x) { return (route.v === 'set' || route.v === 'cards') && route.id === x.id; });
       var open = !!st.ui.open[f.id] || !!forceOpen[f.id];
       var on = route.v === 'folder' && route.id === f.id;
       var c = FC.colorOfFolder(f.id);
       var n = FC.counts(f.id).cards;
       out += '<div class="trow' + (on ? ' on' : '') + '" style="padding-left:' + (6 + depth * 16) + 'px">' +
         '<button type="button" class="tgl" data-act="toggle" data-id="' + f.id + '" aria-label="' + (open ? 'Replier' : 'Déplier') + ' ' + esc(f.name) + '" aria-expanded="' + open + '"' + (kids.length || sets.length ? '' : ' style="visibility:hidden"') + '><span class="chv' + (open ? ' open' : '') + '">' + ic('chevR', 12, 3) + '</span></button>' +
-        '<button type="button" class="tname" data-act="openFolder" data-id="' + f.id + '"><span class="dot" style="background:' + c.front + '"></span><span class="tl">' + esc(f.name) + '</span><span class="tc">' + n + '</span></button></div>';
+        '<button type="button" class="tname" data-act="openFolder" data-id="' + f.id + '" data-drop="folder"><span class="dot" style="background:' + c.front + '"></span><span class="tl">' + esc(f.name) + '</span><span class="tc">' + n + '</span></button></div>';
       if (open) {
         out += treeHTML(f.id, depth + 1, forceOpen);
         sets.forEach(function (s) {
@@ -117,7 +118,7 @@
       '<button type="button" class="nav' + (route.v === 'due' || route.v === 'dueRun' ? ' on' : '') + '" data-act="due">' + ic('flip', 18) + '<span>À réviser</span>' + (FC.dueTotal() ? '<span class="cnt">' + FC.dueTotal() + '</span>' : '') + '</button>' +
       '<div class="side-h"><span>Dossiers</span><button type="button" class="iconbtn sm" data-act="newFolder" aria-label="Nouveau dossier">' + ic('plus', 16, 2.2) + '</button></div>' +
       '<div class="tree">' + (FC.children(null).length ? treeHTML(null, 0, activeFolders()) : '<p class="side-empty">Aucun dossier pour l’instant.</p>') +
-      FC.setsIn(null).map(function (s) {
+      FC.setsIn(null).filter(function (s) { return (route.v === 'set' || route.v === 'cards') && route.id === s.id; }).map(function (s) {
         return '<button type="button" class="trow tset' + (route.v === 'set' && route.id === s.id ? ' on' : '') + '" style="padding-left:12px" data-act="openSet" data-id="' + s.id + '">' + ic('cards', 15) + '<span class="tl">' + esc(s.title) + '</span><span class="tc">' + s.cards.length + '</span></button>';
       }).join('') + '</div>' +
       '<div class="side-foot">' +
@@ -141,6 +142,7 @@
     if (route.v === 'lib') h = libraryView();
     else if (route.v === 'folder') h = folderView(FC.folder(route.id));
     else if (route.v === 'due') h = dueView();
+    else if (route.v === 'cards') h = cardsView(FC.set(route.id));
     else h = reviewView();
     m.innerHTML = h;
     if (route.v === 'lib') paintLibBody();
@@ -171,7 +173,7 @@
   function folderTile(f) {
     var c = FC.color(FC.topFolder(f.id).color), n = FC.counts(f.id);
     var meta = n.sets || n.folders ? FC.plural(n.cards, 'carte') + ' · ' + FC.plural(n.sets, 'jeu', 'jeux') : 'Vide';
-    return '<div class="ftile"><button type="button" class="ftile-btn" data-act="openFolder" data-id="' + f.id + '" data-ctx="folderMenu" aria-label="Ouvrir ' + esc(f.name) + '">' +
+    return '<div class="ftile" draggable="true" data-dnd="folder" data-id="' + f.id + '"><button type="button" class="ftile-btn" data-act="openFolder" data-id="' + f.id + '" data-ctx="folderMenu" aria-label="Ouvrir ' + esc(f.name) + '">' +
       UI.folderSVG(c) + '<span class="ftxt"><span class="fname">' + esc(f.name) + '</span><span class="fmeta">' + meta + '</span></span>' +
       '</button>' +
       '<button type="button" class="kebab" data-act="folderMenu" data-id="' + f.id + '" aria-label="Actions du dossier ' + esc(f.name) + '">' + ic('more', 18) + '</button></div>';
@@ -184,7 +186,7 @@
     meta.push(FC.plural(s.cards.length, 'carte'));
     var dn = s.srs && s.srs.on ? FC.dueEntries(s).length : -1;
     if (dn >= 0) meta.push(dn ? dn + ' à réviser' : 'à jour');
-    return '<div class="srow"><button type="button" class="srow-main" data-act="openSet" data-id="' + s.id + '" data-ctx="setMenu">' + UI.stackIcon(c) +
+    return '<div class="srow" draggable="true" data-dnd="set" data-id="' + s.id + '"><button type="button" class="srow-main" data-act="openSet" data-id="' + s.id + '" data-ctx="setMenu">' + UI.stackIcon(c) +
       '<span class="stxt"><span class="stitle">' + esc(s.title) + '</span><span class="smeta">' + esc(meta.join(' · ')) + '</span>' +
       '<svg class="pbar" width="100%" height="5" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="5" rx="2.5" fill="#e9dfcb"/><rect width="' + pct + '" height="5" rx="2.5" fill="' + c.front + '"/></svg></span>' +
       '<span class="schev">' + ic('chevR', 16, 2.6) + '</span></button>' +
@@ -246,12 +248,13 @@
       '</div>' +
       '<button type="button" class="iconbtn only-d" data-act="folderMenu" data-id="' + f.id + '" aria-label="Actions du dossier">' + ic('more', 22) + '</button></header>';
     var kids = FC.children(f.id);
-    h += '<div class="sec-h"><h3>Sous-dossiers</h3></div><div class="fgrid">' + kids.map(folderTile).join('') +
-      '<button type="button" class="addtile" data-act="newFolder" data-parent="' + f.id + '">' + ic('plus', 20, 2.2) + '<span>Sous-dossier</span></button></div>';
     var sets = FC.setsIn(f.id);
-    h += '<div class="sec-h"><h3>Jeux de cartes</h3><button type="button" class="link" data-act="import" data-folder="' + f.id + '">Importer un HTML</button></div>';
-    h += '<div class="slist">' + sets.map(function (s) { return setRow(s); }).join('') +
-      '<button type="button" class="addrow" data-act="newSet" data-folder="' + f.id + '">' + ic('plus', 16, 2.2) + 'Ajouter un jeu</button></div>';
+    h += '<div class="sec-h"><h3>Sous-dossiers</h3><span class="sec-acts"><button type="button" class="link" data-act="newFolder" data-parent="' + f.id + '">' + ic('plus', 13, 2.6) + ' Dossier</button></span></div>';
+    if (kids.length) h += '<div class="fgrid">' + kids.map(folderTile).join('') + '</div>';
+    else h += '<p class="quiet">Aucun sous-dossier.</p>';
+    h += '<div class="sec-h"><h3>Jeux de cartes</h3><span class="sec-acts"><button type="button" class="link" data-act="newSet" data-folder="' + f.id + '">' + ic('plus', 13, 2.6) + ' Jeu</button><button type="button" class="link" data-act="import" data-folder="' + f.id + '">' + ic('upload', 13, 2.2) + ' Importer</button></span></div>';
+    if (sets.length) h += '<div class="slist">' + sets.map(function (x) { return setRow(x); }).join('') + '</div>';
+    else h += '<p class="quiet">Aucun jeu ici.</p>';
     return h + '</div>';
   }
 
@@ -274,7 +277,7 @@
     return '<div class="page rv" id="rv"><div class="rv-top"><button type="button" class="backbtn" data-act="' + backAct + '"' + backId + '>' + ic('chevL', 20, 2.6) + '<span>' + esc(backLabel) + '</span></button>' +
       '<div class="rv-crumb" id="rvSub">' + esc(crumb) + '</div>' +
       '<div class="rv-actions"><button type="button" class="btn sm feedbtn" data-act="feed" aria-label="Mode fil">' + ic('feed', 15, 2) + '<span>Fil</span></button><button type="button" class="btn sm" data-act="edit" aria-label="Modifier la carte">' + ic('edit', 15, 2) + '<span class="lbl">Modifier la carte</span></button>' +
-      (set ? '<button type="button" class="btn sm" data-act="addCard" aria-label="Ajouter une carte">' + ic('plus', 14, 2.6) + '<span>Carte</span></button><button type="button" class="iconbtn" data-act="setMenu" data-id="' + set.id + '" aria-label="Actions du jeu">' + ic('more', 20) + '</button>' : '') + '</div></div>' +
+      (set ? '<button type="button" class="btn sm" data-act="cardsList" aria-label="Liste des cartes">' + ic('cards', 15, 2) + '<span>Cartes</span></button><button type="button" class="btn sm" data-act="addCard" aria-label="Ajouter une carte">' + ic('plus', 14, 2.6) + '<span>Carte</span></button><button type="button" class="iconbtn" data-act="setMenu" data-id="' + set.id + '" aria-label="Actions du jeu">' + ic('more', 20) + '</button>' : '') + '</div></div>' +
       (set ? '<div class="segwrap"><div class="segs" id="rvTabs" role="tablist">' + tabsHTML(set) + '</div></div>' : '') +
       '<div class="rv-body"><div class="rv-title"><h1 id="rvTitle">' + esc(title) + '</h1><span class="rv-r"><button type="button" class="shufbtn' + (SHUF.on ? ' on' : '') + '" data-act="shuffle" id="shufBtn" aria-pressed="' + SHUF.on + '">' + ic('shuffle', 15, 2.2) + '<span>Mélanger</span></button><span id="counter" aria-live="polite"></span></span></div>' +
       '<div id="cardHost"></div>' +
@@ -635,6 +638,89 @@
     UI.toast('Sauvegarde enregistrée.');
   }
 
+  /* ---------- Liste des cartes d'un jeu ---------- */
+  var CV = { set: null, ch: 'all', q: '', sel: {}, open: {}, max: 60 };
+  function cvReset(id) { if (CV.set !== id) { CV = { set: id, ch: 'all', q: '', sel: {}, open: {}, max: 60 }; } }
+  function cvCards(set) {
+    var rid = FC.recapChapter ? (function () { var r = null; set.chapters.forEach(function (c) { if (FC.isRecapCh(c)) r = c.id; }); return r; })() : null;
+    var q = CV.q.trim().toLowerCase();
+    return set.cards.filter(function (c) {
+      var isR = c.ch === rid;
+      if (CV.ch === 'all') { if (isR) return false; }
+      else if (CV.ch === '__recap') { if (!isR) return false; }
+      else if (c.ch !== CV.ch) return false;
+      if (q && (c.f + ' ' + c.b).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function cvPlain(h) { return String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function cardsView(set) {
+    cvReset(set.id);
+    var rid = null;
+    set.chapters.forEach(function (c) { if (FC.isRecapCh(c)) rid = c.id; });
+    var chs = set.chapters.filter(function (c) { return !FC.isRecapCh(c); });
+    var nAll = set.cards.filter(function (c) { return c.ch !== rid; }).length;
+    var nRec = rid ? set.cards.filter(function (c) { return c.ch === rid; }).length : 0;
+    var chip = function (key, label, n) { return '<button type="button" class="chip' + (CV.ch === key ? ' on' : '') + '" data-act="cvFilter" data-ch="' + key + '">' + esc(label) + '<em>' + n + '</em></button>'; };
+    var chips = chip('all', 'Toutes', nAll) + chs.map(function (c) { return chip(c.id, c.title, set.cards.filter(function (x) { return x.ch === c.id; }).length); }).join('') + (nRec ? chip('__recap', 'Récap', nRec) : '');
+    var list = cvCards(set), ro = CV.ch === '__recap';
+    var chName = {};
+    set.chapters.forEach(function (c) { chName[c.id] = c.title; });
+    var nsel = Object.keys(CV.sel).filter(function (k) { return CV.sel[k]; }).length;
+    var rows = list.slice(0, CV.max).map(function (c, i) {
+      var on = !!CV.sel[c.id], open = !!CV.open[c.id];
+      return '<div class="cvrow' + (on ? ' sel' : '') + (open ? ' open' : '') + '">' +
+        (ro ? '<span class="cvn">' + (i + 1) + '</span>' : '<button type="button" class="cvck" data-act="cvSel" data-card="' + c.id + '" role="checkbox" aria-checked="' + on + '" aria-label="Sélectionner">' + (on ? ic('check', 14, 3) : '') + '</button>') +
+        '<button type="button" class="cvmain" data-act="cvOpen" data-card="' + c.id + '"><span class="cvq">' + FC.safe(c.f) + '</span>' +
+        (CV.ch === 'all' ? '<span class="cvch">' + esc(chName[c.ch] || '') + '</span>' : '') + '</button>' +
+        (open ? '<div class="cvans"><div class="cva">' + FC.safe(c.b) + '</div>' + (ro ? '' : '<div class="cvacts"><button type="button" class="btn sm" data-act="cvEdit" data-card="' + c.id + '">' + ic('edit', 14, 2) + '<span>Modifier</span></button><button type="button" class="btn sm" data-act="cvMove1" data-card="' + c.id + '">' + ic('move', 14, 2) + '<span>Déplacer</span></button></div>') + '</div>' : '') + '</div>';
+    }).join('');
+    var h = '<div class="page cv"><div class="mback"><button type="button" class="backbtn" data-act="openSet" data-id="' + set.id + '">' + ic('chevL', 20, 2.6) + '<span>' + esc(set.title) + '</span></button></div>' +
+      '<header class="page-head"><div><h1>Cartes</h1><div class="sub">' + esc(set.title) + ' · ' + FC.plural(list.length, 'carte') + '</div></div>' +
+      '<div class="head-actions"><div class="search">' + ic('search', 16, 2.2) + '<input type="search" id="cvq" aria-label="Filtrer" placeholder="Filtrer" autocomplete="off" value="' + esc(CV.q) + '"></div></div></header>' +
+      '<div class="chips">' + chips + '</div>' +
+      (ro ? '<p class="quiet">Le Récap est en lecture seule ici (retire une carte depuis la carte elle‑même).</p>' : '<div class="cvtools"><button type="button" class="link" data-act="cvAll">Tout sélectionner</button></div>') +
+      '<div class="cvlist">' + (rows || '<p class="quiet">Aucune carte.</p>') + '</div>' +
+      (list.length > CV.max ? '<button type="button" class="btn block" data-act="cvMore">Afficher plus (' + (list.length - CV.max) + ')</button>' : '') +
+      (nsel ? '<div class="cvbar"><span>' + FC.plural(nsel, 'sélectionnée') + '</span><button type="button" class="btn dark sm" data-act="cvMove">' + ic('move', 14, 2) + '<span>Déplacer vers…</span></button><button type="button" class="btn sm danger" data-act="cvDel" aria-label="Supprimer">' + ic('trash', 14, 2) + '</button><button type="button" class="iconbtn" data-act="cvClear" aria-label="Annuler la sélection">' + ic('x', 18) + '</button></div>' : '') + '</div>';
+    return h;
+  }
+  function cvSelect(id) { CV.sel[id] = !CV.sel[id]; if (!CV.sel[id]) delete CV.sel[id]; keepScroll(renderMain); }
+  function cvSelectAll() {
+    var set = FC.set(route.id), l = cvCards(set), all = l.every(function (c) { return CV.sel[c.id]; });
+    l.forEach(function (c) { if (all) delete CV.sel[c.id]; else CV.sel[c.id] = true; });
+    keepScroll(renderMain);
+  }
+  function keepScroll(fn) { var m = $('#main'), y = m ? m.scrollTop : 0; fn(); if (m) m.scrollTop = y; }
+  function cvIds() { return Object.keys(CV.sel).filter(function (k) { return CV.sel[k]; }); }
+  function cvMove() {
+    var set = FC.set(route.id), ids = cvIds();
+    if (!set || !ids.length) return;
+    var chs = set.chapters.filter(function (c) { return !FC.isRecapCh(c); });
+    var body = '<div class="menu">' + chs.map(function (c) {
+      return '<button type="button" class="mrow" data-m="ch:' + c.id + '">' + ic('book', 18) + '<span>' + esc(c.title) + '</span></button>';
+    }).join('') + '<button type="button" class="mrow" data-m="new">' + ic('plus', 18) + '<span>Nouveau chapitre…</span></button></div>';
+    UI.modal({ title: 'Déplacer ' + FC.plural(ids.length, 'carte') + ' vers', body: body, sheet: true }).then(function (a) {
+      if (!a) return;
+      var done = function (chId) {
+        FC.moveCards(set.id, ids, chId);
+        CV.sel = {};
+        UI.toast(FC.plural(ids.length, 'carte') + ' déplacée' + (ids.length > 1 ? 's' : '') + '.');
+      };
+      if (a === 'new') UI.askName('Nouveau chapitre', 'Nom', '', 'Créer').then(function (n) { if (n) done(FC.addChapter(set.id, n).id); });
+      else if (String(a).indexOf('ch:') === 0) done(String(a).slice(3));
+    });
+  }
+  function cvDelete() {
+    var set = FC.set(route.id), ids = cvIds();
+    if (!set || !ids.length) return;
+    UI.confirm('Supprimer ' + FC.plural(ids.length, 'carte') + ' ?', 'Cette action est définitive.', 'Supprimer', true).then(function (ok) {
+      if (!ok) return;
+      ids.forEach(function (id) { FC.deleteCard(set.id, id); });
+      CV.sel = {};
+    });
+  }
+
   function folderMenu(id) {
     var f = FC.folder(id);
     if (!f) return;
@@ -645,10 +731,14 @@
       { id: 'import', label: 'Importer un HTML ici', icon: 'upload' }
     ];
     if (!f.parent) items.push({ id: 'color', label: 'Changer la couleur', icon: 'palette' });
-    items.push({ id: 'move', label: 'Déplacer', icon: 'move' }, { id: 'export', label: 'Exporter en HTML', icon: 'download' }, { id: 'delete', label: 'Supprimer', icon: 'trash', danger: true });
+    if (FC.canShift('folder', id, -1)) items.push({ id: 'prev', label: 'Placer avant le précédent', icon: 'chevL' });
+    if (FC.canShift('folder', id, 1)) items.push({ id: 'next', label: 'Placer après le suivant', icon: 'chevR' });
+    items.push({ id: 'move', label: 'Déplacer dans un autre dossier', icon: 'move' }, { id: 'export', label: 'Exporter en HTML', icon: 'download' }, { id: 'delete', label: 'Supprimer', icon: 'trash', danger: true });
     UI.menu(f.name, items).then(function (a) {
       if (!a) return;
       if (a === 'rename') UI.askName('Renommer le dossier', 'Nom', f.name).then(function (n) { if (n) FC.renameFolder(id, n); });
+      else if (a === 'prev') FC.shiftItem('folder', id, -1);
+      else if (a === 'next') FC.shiftItem('folder', id, 1);
       else if (a === 'sub') createFolder(id);
       else if (a === 'set') createSet(id);
       else if (a === 'import') pickFiles(id);
@@ -703,18 +793,25 @@
   function setMenu(id) {
     var s = FC.set(id);
     if (!s) return;
-    UI.menu(s.title, [
+    var sitems = [
+      { id: 'cardsv', label: 'Parcourir / déplacer les cartes', icon: 'cards' },
       { id: 'rename', label: 'Renommer', icon: 'edit' },
       { id: 'addin', label: 'Importer des cartes dans ce jeu', icon: 'upload' },
       { id: 'srs', label: FC.srsOf(s).on ? 'Suivi activé — réglages' : 'Activer le suivi (rappels)', icon: 'flip' },
       { id: 'chapters', label: 'Gérer les chapitres', icon: 'book' },
-      { id: 'move', label: 'Déplacer', icon: 'move' },
+      { id: 'move', label: 'Déplacer dans un autre dossier', icon: 'move' },
       { id: 'export', label: 'Exporter en HTML', icon: 'download' },
       { id: 'reset', label: 'Remettre la progression à zéro', icon: 'reset' },
       { id: 'delete', label: 'Supprimer', icon: 'trash', danger: true }
-    ]).then(function (a) {
+    ];
+    if (FC.canShift('set', id, 1)) sitems.splice(2, 0, { id: 'next', label: 'Descendre dans la liste', icon: 'chevR' });
+    if (FC.canShift('set', id, -1)) sitems.splice(2, 0, { id: 'prev', label: 'Monter dans la liste', icon: 'chevL' });
+    UI.menu(s.title, sitems).then(function (a) {
       if (!a) return;
-      if (a === 'rename') UI.askName('Renommer le jeu', 'Nom', s.title).then(function (n) { if (n) FC.renameSet(id, n); });
+      if (a === 'cardsv') go('#/c/' + id);
+      else if (a === 'prev') FC.shiftItem('set', id, -1);
+      else if (a === 'next') FC.shiftItem('set', id, 1);
+      else if (a === 'rename') UI.askName('Renommer le jeu', 'Nom', s.title).then(function (n) { if (n) FC.renameSet(id, n); });
       else if (a === 'addin') { pickFiles(s.folder); pickTargetSet = id; }
       else if (a === 'srs') srsDialog(id);
       else if (a === 'chapters') chaptersDialog(id);
@@ -957,6 +1054,17 @@
       case 'setMenu': setMenu(id); break;
       case 'shuffle': toggleShuffle(); break;
       case 'feed': openFeed(); break;
+      case 'cardsList': if (R && R.kind === 'set') go('#/c/' + R.setId); break;
+      case 'cvFilter': CV.ch = t.dataset.ch; CV.max = 60; renderMain(); break;
+      case 'cvMore': CV.max += 60; renderMain(); break;
+      case 'cvOpen': CV.open[t.dataset.card] = !CV.open[t.dataset.card]; renderMain(); break;
+      case 'cvSel': cvSelect(t.dataset.card); break;
+      case 'cvAll': cvSelectAll(); break;
+      case 'cvClear': CV.sel = {}; renderMain(); break;
+      case 'cvMove': cvMove(); break;
+      case 'cvDel': cvDelete(); break;
+      case 'cvEdit': editCard(route.id, FC.findCard(FC.set(route.id), t.dataset.card)); break;
+      case 'cvMove1': CV.sel = {}; CV.sel[t.dataset.card] = true; cvMove(); break;
       case 'prev': nav(-1); break;
       case 'next': nav(1); break;
       case 'flip': flip(); break;
@@ -1005,7 +1113,7 @@
     }
   }
 
-  FC.VERSION = 'v45';
+  FC.VERSION = 'v46';
   function refreshApp() {
     var done = function () { location.reload(); };
     var p = Promise.resolve();
@@ -1020,7 +1128,8 @@
     else if (route.v === 'lib') {
       if (document.activeElement && document.activeElement.id === 'q') paintLibBody();
       else { renderMain(); }
-    } else renderMain();
+    } else if (route.v === 'cards') keepScroll(renderMain);
+    else renderMain();
   }
 
   function bind() {
@@ -1034,6 +1143,66 @@
     });
     document.addEventListener('input', function (e) {
       if (e.target.id === 'q') { Q = e.target.value; paintLibBody(); }
+      else if (e.target.id === 'cvq') {
+        CV.q = e.target.value; CV.max = 60;
+        var pos = e.target.selectionStart;
+        renderMain();
+        var ni = $('#cvq'); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (x) { /* ignore */ } }
+      }
+    });
+    /* glisser-déposer (ordinateur) : réordonner dossiers et jeux, ou les ranger dans un dossier de la barre latérale */
+    var dragged = null;
+    function clearDrop() { $$('.drop-b,.drop-a,.drop-in').forEach(function (n) { n.classList.remove('drop-b', 'drop-a', 'drop-in'); }); }
+    document.addEventListener('dragstart', function (e) {
+      var t = e.target.closest && e.target.closest('[data-dnd]');
+      if (!t) return;
+      dragged = { kind: t.dataset.dnd, id: t.dataset.id };
+      try { e.dataTransfer.setData('text/plain', t.dataset.id); e.dataTransfer.effectAllowed = 'move'; } catch (x) { /* ignore */ }
+      setTimeout(function () { t.classList.add('dragging'); }, 0);
+    });
+    document.addEventListener('dragend', function () { dragged = null; clearDrop(); $$('.dragging').forEach(function (n) { n.classList.remove('dragging'); }); });
+    function sameParent(kind, a, b) {
+      if (kind === 'folder') { var x = FC.folder(a), y = FC.folder(b); return x && y && (x.parent || null) === (y.parent || null); }
+      var u = FC.set(a), v = FC.set(b); return u && v && (u.folder || null) === (v.folder || null);
+    }
+    document.addEventListener('dragover', function (e) {
+      if (!dragged) return;
+      var tgt = e.target.closest && e.target.closest('[data-dnd]');
+      if (tgt && tgt.dataset.dnd === dragged.kind && tgt.dataset.id !== dragged.id && sameParent(dragged.kind, dragged.id, tgt.dataset.id)) {
+        e.preventDefault(); clearDrop();
+        var r = tgt.getBoundingClientRect();
+        var after = dragged.kind === 'folder' ? (e.clientX - r.left > r.width / 2) : (e.clientY - r.top > r.height / 2);
+        tgt.classList.add(after ? 'drop-a' : 'drop-b');
+        return;
+      }
+      var dz = e.target.closest && e.target.closest('[data-drop="folder"]');
+      if (dz && !(dragged.kind === 'folder' && (dz.dataset.id === dragged.id || FC.descendants(dragged.id).indexOf(dz.dataset.id) >= 0))) {
+        e.preventDefault(); clearDrop(); dz.classList.add('drop-in');
+      }
+    });
+    document.addEventListener('drop', function (e) {
+      if (!dragged) return;
+      var d = dragged, tgt = e.target.closest && e.target.closest('[data-dnd]');
+      var dz = e.target.closest && e.target.closest('[data-drop="folder"]');
+      if (tgt && tgt.dataset.dnd === d.kind && tgt.dataset.id !== d.id && sameParent(d.kind, d.id, tgt.dataset.id)) {
+        e.preventDefault();
+        var r = tgt.getBoundingClientRect();
+        var after = d.kind === 'folder' ? (e.clientX - r.left > r.width / 2) : (e.clientY - r.top > r.height / 2);
+        var before = tgt.dataset.id;
+        if (after) {
+          var sib = d.kind === 'folder' ? FC.children((FC.folder(tgt.dataset.id).parent) || null) : FC.setsIn((FC.set(tgt.dataset.id).folder) || null);
+          sib = sib.filter(function (x) { return x.id !== d.id; });
+          var k = -1; sib.forEach(function (x, i) { if (x.id === tgt.dataset.id) k = i; });
+          before = sib[k + 1] ? sib[k + 1].id : null;
+        }
+        FC.placeItem(d.kind, d.id, before);
+      } else if (dz) {
+        e.preventDefault();
+        if (d.kind === 'folder') { if (!FC.moveFolder(d.id, dz.dataset.id)) UI.toast('Déplacement impossible.'); }
+        else FC.moveSet(d.id, dz.dataset.id);
+        FC.setOpen(dz.dataset.id, true);
+      }
+      dragged = null; clearDrop();
     });
     document.addEventListener('keydown', function (e) {
       if (UI.modalOpen() || !R) return;
