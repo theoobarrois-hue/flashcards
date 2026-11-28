@@ -61,7 +61,7 @@
     if (route.v === 'set' || route.v === 'errors' || route.v === 'dueRun') buildSession();
     if (route.v !== 'lib') Q = '';
     var openNow = activeFolders();
-    for (var fid in openNow) FC.get().ui.open[fid] = true;
+    for (var fid in openNow) delete SO[fid];
     renderAll();
     var m = $('#main');
     if (m) m.scrollTop = 0;
@@ -88,12 +88,13 @@
     return open;
   }
 
+  var SO = {}; /* dépliages de la barre latérale : par session, tout est replié sauf le chemin actif */
   function treeHTML(parent, depth, forceOpen) {
     var out = '';
     var st = FC.get();
     FC.children(parent).forEach(function (f) {
       var kids = FC.children(f.id), sets = FC.setsIn(f.id).filter(function (x) { return (route.v === 'set' || route.v === 'cards') && route.id === x.id; });
-      var open = !!st.ui.open[f.id] || !!forceOpen[f.id];
+      var open = SO[f.id] !== undefined ? SO[f.id] : !!forceOpen[f.id];
       var on = route.v === 'folder' && route.id === f.id;
       var c = FC.colorOfFolder(f.id);
       var n = FC.counts(f.id).cards;
@@ -1045,7 +1046,7 @@
       case 'errors': go('#/errors'); break;
       case 'openFolder': go('#/f/' + id); break;
       case 'openSet': go('#/s/' + id); break;
-      case 'toggle': FC.setOpen(id, !FC.get().ui.open[id]); break;
+      case 'toggle': SO[id] = !(SO[id] !== undefined ? SO[id] : !!activeFolders()[id]); renderSide(); break;
       case 'tab': go('#/s/' + R.setId + '/' + t.dataset.tab); break;
       case 'newFolder': createFolder(t.dataset.parent || null); break;
       case 'newSet': createSet(t.dataset.folder || null); break;
@@ -1113,7 +1114,7 @@
     }
   }
 
-  FC.VERSION = 'v46';
+  FC.VERSION = 'v47';
   function refreshApp() {
     var done = function () { location.reload(); };
     var p = Promise.resolve();
@@ -1200,7 +1201,7 @@
         e.preventDefault();
         if (d.kind === 'folder') { if (!FC.moveFolder(d.id, dz.dataset.id)) UI.toast('Déplacement impossible.'); }
         else FC.moveSet(d.id, dz.dataset.id);
-        FC.setOpen(dz.dataset.id, true);
+        SO[dz.dataset.id] = true; renderSide();
       }
       dragged = null; clearDrop();
     });
