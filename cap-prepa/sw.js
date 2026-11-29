@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='cap-prepa-shell-v12';
+const CACHE='cap-prepa-shell-v13';
 const FILES=['./index.html','./style.css','./config.js','./core.js','./app.js','./install.js','./sync.js','./settings.js','./train.js','./question.js','./vendor/katex/katex.min.css','./vendor/katex/katex.min.js','./vendor/katex/auto-render.min.js','./theme.css','./fonts/dm-sans-latin-wght-normal.woff2','./fonts/fraunces-latin-wght-normal.woff2','./fonts/fraunces-latin-wght-italic.woff2','./manifest.webmanifest','./icons/logo2-192.png','./icons/logo2-512.png','./icons/logo2-touch.png'];
 self.addEventListener('install',event=>{event.waitUntil((async()=>{
  const entries=await Promise.all(FILES.map(async path=>{
@@ -28,7 +28,7 @@ self.addEventListener('fetch',event=>{
  if(!appNavigation&&!asset)return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE),target=appNavigation?new URL('index.html',scope).href:request;
-  const cached=await cache.match(target);
+  const cached=await cache.match(target,{ignoreSearch:true});
   return cached||fetch(request);
  })());
 });

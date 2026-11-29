@@ -95,5 +95,9 @@
   makeFold(q('#quickForm'),'quick','Saisie rapide <span class="muted">plusieurs numéros d’un coup</span>');
   const qh=q('#quickForm h3');if(qh)qh.remove();
  };
+ /* mobile : pas d'onglets de matières, tous les chapitres rangés par matière */
+ const small=()=>matchMedia('(max-width:760px)').matches;
+ if(small()&&!reviewOnly)subjectFilter='Tous';
+ document.getElementById('mobileStudy')?.addEventListener('click',()=>{if(small()){subjectFilter='Tous';reviewOnly=false;groupFilter=null;render();}});
  render();
 })();

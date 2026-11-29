@@ -389,3 +389,7 @@ details.fold>.err-list{margin:0;padding:4px 16px 12px;border-top:1px solid var(-
 .q.good .q-subs i,.q.bad .q-subs i{background:rgba(255,255,255,.45);box-shadow:none}
 .q.good .q-subs i.good,.q.bad .q-subs i.good{background:#9fe0b8}.q.good .q-subs i.bad,.q.bad .q-subs i.bad{background:#ffb3a8}
 .q-subs i{width:6px;height:6px}
+
+/* 1.7 : sans statistiques globales ni « Pourquoi tu rates » ; pas d'onglets de matières sur mobile */
+#stats,#causes{display:none!important}
+@media(max-width:760px){aside nav{display:none!important}aside{padding-bottom:6px}}

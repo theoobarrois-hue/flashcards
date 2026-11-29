@@ -117,7 +117,7 @@ grant usage, select on sequence public.capprepa_seq to authenticated;
   persist();
   try{const regs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(regs.map(r=>r.unregister()));}catch(e){}
   try{for(const k of await caches.keys())await caches.delete(k);}catch(e){}
-  location.reload();
+  location.replace(location.pathname+'?r='+Date.now()+location.hash);
  };
  if(!swReady()){q('#updForce').hidden=true;info.textContent=native?'Cette version est mise à jour avec l’application Mac.':'';}
  else{info.textContent=`Version ${APP.version}.`;}
