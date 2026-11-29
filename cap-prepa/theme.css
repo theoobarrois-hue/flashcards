@@ -393,3 +393,25 @@ details.fold>.err-list{margin:0;padding:4px 16px 12px;border-top:1px solid var(-
 /* 1.7 : sans statistiques globales ni « Pourquoi tu rates » ; pas d'onglets de matières sur mobile */
 #stats,#causes{display:none!important}
 @media(max-width:760px){aside nav{display:none!important}aside{padding-bottom:6px}}
+/* 1.8 : une case par sous-question, note par sous-question */
+.q-lab{display:inline-flex;align-items:baseline;gap:1px}
+.q-lab small{font-size:.78em;font-weight:700;opacity:.85}
+.q-subcell{background:#f6f3ea}
+.q-subcell.todo:hover{background:#eef1fb}
+.q-subcell.first{box-shadow:inset 3px 0 0 #9a7048,inset -1px -1px 0 var(--grid)}
+.q-subcell.good.first,.q-subcell.bad.first{box-shadow:inset 3px 0 0 rgba(0,0,0,.28),inset -1px -1px 0 #ffffff55}
+.qs-up{background:none;border:0;padding:0 0 4px;color:var(--green);font-weight:600;font-size:13px}
+.qs-letter{color:var(--bronze,#9a7048)}
+.qs-sub{align-items:stretch}
+.qs-subopen{flex:1;display:grid;grid-template-columns:28px 26px minmax(0,1fr) 14px;align-items:center;gap:8px;text-align:left;padding:9px 10px;border-radius:11px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px;min-height:46px}
+.qs-subopen b{font-family:var(--serif);font-size:17px;font-weight:550}
+.qs-subst{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;background:#e6eae3;color:var(--muted)}
+.qs-subopen.good .qs-subst{background:var(--good);color:#fff}.qs-subopen.bad .qs-subst{background:var(--bad);color:#fff}
+.qs-subnote{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2);font-size:13px}
+.qs-subnote em{color:var(--muted);font-style:normal}
+.qs-chev{color:var(--muted);font-size:18px}
+.qs-subopen:hover{border-color:#b9c4b5;background:#fbfaf6}
+.qs-del{align-self:center}
+.qs-foot{gap:10px;align-items:center}
+.qs-nav{display:flex;gap:6px;margin-right:auto}
+.qs-nav .ghost{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;color:var(--ink)}
