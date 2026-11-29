@@ -105,7 +105,7 @@ grant usage, select on sequence public.capprepa_seq to authenticated;
    const reg=await navigator.serviceWorker.getRegistration();
    if(!reg){info.textContent='Application non installée hors connexion. Utilise « Forcer l’actualisation ».';return;}
    await reg.update();
-   if(!reg.waiting&&reg.installing){await new Promise(res=>{const w=reg.installing;w.addEventListener('statechange',()=>{if(w.state==='installed'||w.state==='redundant')res();});setTimeout(res,8000);});}
+   if(!reg.waiting&&reg.installing){await new Promise(res=>{const w=reg.installing;w.addEventListener('statechange',()=>{if(w.state==='installed'||w.state==='redundant')res();});setTimeout(res,25000);});}
    if(reg.waiting){showWaiting(reg);}
    else{info.textContent=`Tu as la dernière version (${APP.version}). Vérifié à ${hm(Date.now())}.`;try{localStorage.setItem('cp-upd-check',String(Date.now()));}catch(e){}}
   }catch(e){info.textContent=navigator.onLine?'Vérification impossible pour le moment.':'Hors connexion : réessaie avec du réseau.';}

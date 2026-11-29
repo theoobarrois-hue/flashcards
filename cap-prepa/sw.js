@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='cap-prepa-shell-v11';
-const FILES=['./index.html','./style.css','./config.js','./core.js','./app.js','./install.js','./sync.js','./settings.js','./train.js','./question.js','./vendor/katex/katex.min.css','./vendor/katex/katex.min.js','./vendor/katex/auto-render.min.js','./vendor/katex/fonts/KaTeX_AMS-Regular.woff2','./vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2','./vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2','./vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2','./vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2','./vendor/katex/fonts/KaTeX_Main-Bold.woff2','./vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2','./vendor/katex/fonts/KaTeX_Main-Italic.woff2','./vendor/katex/fonts/KaTeX_Main-Regular.woff2','./vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2','./vendor/katex/fonts/KaTeX_Math-Italic.woff2','./vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2','./vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2','./vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2','./vendor/katex/fonts/KaTeX_Script-Regular.woff2','./vendor/katex/fonts/KaTeX_Size1-Regular.woff2','./vendor/katex/fonts/KaTeX_Size2-Regular.woff2','./vendor/katex/fonts/KaTeX_Size3-Regular.woff2','./vendor/katex/fonts/KaTeX_Size4-Regular.woff2','./vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2','./theme.css','./fonts/dm-sans-latin-wght-normal.woff2','./fonts/fraunces-latin-wght-normal.woff2','./fonts/fraunces-latin-wght-italic.woff2','./manifest.webmanifest','./icons/logo2-192.png','./icons/logo2-512.png','./icons/logo2-touch.png'];
+const CACHE='cap-prepa-shell-v12';
+const FILES=['./index.html','./style.css','./config.js','./core.js','./app.js','./install.js','./sync.js','./settings.js','./train.js','./question.js','./vendor/katex/katex.min.css','./vendor/katex/katex.min.js','./vendor/katex/auto-render.min.js','./theme.css','./fonts/dm-sans-latin-wght-normal.woff2','./fonts/fraunces-latin-wght-normal.woff2','./fonts/fraunces-latin-wght-italic.woff2','./manifest.webmanifest','./icons/logo2-192.png','./icons/logo2-512.png','./icons/logo2-touch.png'];
 self.addEventListener('install',event=>{event.waitUntil((async()=>{
  const entries=await Promise.all(FILES.map(async path=>{
   const url=new URL(path,self.registration.scope);
@@ -23,7 +23,8 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
  const relative=url.pathname.slice(scope.pathname.length);
  const appNavigation=request.mode==='navigate'&&(relative===''||relative==='index.html');
- const asset=FILES.some(path=>path.slice(2)===relative);
+ const asset=FILES.some(path=>path.slice(2)===relative),font=relative.startsWith('vendor/katex/fonts/');
+ if(font){event.respondWith((async()=>{const cache=await caches.open(CACHE),hit=await cache.match(request);if(hit)return hit;const r=await fetch(request);if(r.ok)cache.put(request,r.clone());return r;})());return;}
  if(!appNavigation&&!asset)return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE),target=appNavigation?new URL('index.html',scope).href:request;
