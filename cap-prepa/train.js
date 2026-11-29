@@ -15,7 +15,7 @@
   q('#noteTitle').textContent=`${c.name} · ${label(c,i)}`;q('#noteReason').value=e.r||'';q('#noteText').value=e.n||'';q('#noteDialog').showModal();q('#noteText').focus();}
  q('#noteReason').innerHTML=REASONS.map(([v,l])=>`<option value="${v}">${v?l:'Aucune cause'}</option>`).join('');
  q('#noteForm').onsubmit=e=>{e.preventDefault();const c=state.chapters.find(x=>x.id===noteTarget?.cid);if(!c)return;
-  c.info=c.info||{};const en=c.info[noteTarget.i]||(c.info[noteTarget.i]={}),r=q('#noteReason').value,n=q('#noteText').value.trim().slice(0,240);
+  c.info=c.info||{};const en=c.info[noteTarget.i]||(c.info[noteTarget.i]={}),r=q('#noteReason').value,n=q('#noteText').value.trim().slice(0,1000);
   if(r)en.r=r;else delete en.r;if(n)en.n=n;else delete en.n;if(!Object.keys(en).length)delete c.info[noteTarget.i];
   q('#noteDialog').close();commit('Note enregistrée.',true);};
  q('#noteCancel').onclick=()=>q('#noteDialog').close();
