@@ -900,7 +900,8 @@
         var hasSet = parsed.some(function (p) { return p.kind === 'set'; });
         var dest = hasSet ? UI.resolvePick(r.pick) : null;
         var added = 0, nSets = 0, merged = 0, last = null;
-        parsed.forEach(function (p) {
+        parsed.forEach(function (p, pi) {
+          if (p.kind === 'set' && r.names && r.names[pi]) { var nd = {}; for (var nk in p.data) nd[nk] = p.data[nk]; nd.title = r.names[pi]; p = { kind: p.kind, data: nd }; }
           if (p.kind === 'library') {
             var o = FC.restoreLibrary(p.data, r.mode);
             nSets += o.sets; merged += o.merged;
@@ -1114,7 +1115,7 @@
     }
   }
 
-  FC.VERSION = 'v47';
+  FC.VERSION = 'v48';
   function refreshApp() {
     var done = function () { location.reload(); };
     var p = Promise.resolve();

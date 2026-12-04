@@ -323,14 +323,14 @@
   UI.importDialog = function (parsed, defaultFolder) {
     var hasSet = parsed.some(function (p) { return p.kind === 'set'; });
     var hasLib = parsed.some(function (p) { return p.kind === 'library'; });
-    var rows = parsed.map(function (p) {
+    var rows = parsed.map(function (p, i) {
       if (p.kind === 'library') {
         var d = p.data;
         return '<li><span class="ri">' + UI.ic('folder', 18) + '</span><span><b>Sauvegarde complète</b><em>' + FC.plural((d.folders || []).length, 'dossier') + ' · ' + FC.plural((d.sets || []).length, 'jeu', 'jeux') + '</em></span></li>';
       }
       var n = (p.data.cards || []).length;
       var stars = (p.data.cards || []).filter(function (c) { return c.star; }).length;
-      return '<li><span class="ri">' + UI.ic('cards', 18) + '</span><span><b>' + esc(p.data.title) + '</b><em>' + FC.plural(n, 'carte') + ' · ' + FC.plural((p.data.chapters || []).length, 'chapitre') + (stars ? ' · ' + stars + ' dans le Récap' : '') + '</em></span></li>';
+      return '<li><span class="ri">' + UI.ic('cards', 18) + '</span><span class="impc"><input type="text" class="impname" data-i="' + i + '" maxlength="120" autocomplete="off" aria-label="Nom du jeu" value="' + esc(p.data.title) + '"><em>' + FC.plural(n, 'carte') + ' · ' + FC.plural((p.data.chapters || []).length, 'chapitre') + (stars ? ' · ' + stars + ' dans le Récap' : '') + '</em></span></li>';
     }).join('');
     var body = '<ul class="imp">' + rows + '</ul>';
     if (hasSet) body += '<div class="lbl">Dossier de destination</div>' + UI.pickerHTML(defaultFolder || null, null, false, 'Ou créer un nouveau dossier (dans la sélection)');
@@ -347,7 +347,9 @@
       onOpen: function (el) { if (hasSet) UI.bindPicker(el); },
       collect: function (el) {
         var r = UI.$('input[name=dup]:checked', el);
-        return { pick: hasSet ? UI.readPicker(el) : { id: null, newName: '' }, mode: r ? r.value : 'merge', hasLib: hasLib };
+        var names = {};
+        UI.$$('.impname', el).forEach(function (inp) { var v = inp.value.trim(); if (v) names[inp.dataset.i] = v; });
+        return { pick: hasSet ? UI.readPicker(el) : { id: null, newName: '' }, mode: r ? r.value : 'merge', hasLib: hasLib, names: names };
       }
     });
   };

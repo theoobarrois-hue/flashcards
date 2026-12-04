@@ -521,3 +521,6 @@ code{background:#f1e9d7;padding:1px 5px;border-radius:5px;font-size:.92em}
 @media (min-width:900px){.cvbar{bottom:24px;left:calc(50% + 132px)}}
 .btn.danger{color:#b3392a}
 .cvbar .btn.danger{background:#fff;color:#b3392a;border:1px solid rgba(179,57,42,.35)}
+.imp .impc{flex:1;min-width:0}
+.impname{width:100%;box-sizing:border-box;height:36px;padding:0 10px;margin-bottom:2px;border:1px solid rgba(35,31,27,.18);border-radius:9px;background:#fffdf8;font:600 15px var(--sans);color:inherit}
+.impname:focus{outline:2px solid var(--accent);outline-offset:-1px}
