@@ -1,5 +1,5 @@
 /* Flashcards — service worker : tout est gardé sur l'appareil, l'appli marche hors ligne */
-const CACHE = 'flashcards-cfb19589eb';
+const CACHE = 'flashcards-90f246dbbe';
 const ASSETS = [
   "./",
   "LISEZMOI.txt",

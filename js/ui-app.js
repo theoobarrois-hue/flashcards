@@ -538,49 +538,90 @@
       hints(D.card, p);
       nextLayer(Math.hypot(D.dx, D.dy) / 150);
     }
+    /* défilement du contenu de la carte, géré ici (le natif se bat avec le swipe sur iPhone) */
+    var inert = 0;
+    function stopInert() { if (inert) { cancelAnimationFrame(inert); inert = 0; } }
+    function glide(el, axis, v) {
+      stopInert();
+      var last = performance.now();
+      (function step(now) {
+        var dt = Math.min(32, now - last); last = now;
+        if (Math.abs(v) < 0.02) { inert = 0; return; }
+        if (axis === 'v') { var t0 = el.scrollTop; el.scrollTop -= v * dt; if (el.scrollTop === t0) { inert = 0; return; } }
+        else { var l0 = el.scrollLeft; el.scrollLeft -= v * dt; if (el.scrollLeft === l0) { inert = 0; return; } }
+        v *= Math.pow(0.996, dt);
+        inert = requestAnimationFrame(step);
+      })(last);
+    }
+    function visibleFace(card) { return card.querySelector(R && R.flipped ? '.face.back' : '.face.front'); }
+    function hScrollers(target, face, x, y) {
+      var start = target && face.contains(target) ? target : null;
+      if (!start && document.elementsFromPoint) {
+        var all = document.elementsFromPoint(x, y);
+        for (var i = 0; i < all.length; i++) if (face.contains(all[i])) { start = all[i]; break; }
+      }
+      var out = [];
+      for (var q = start || face; q; q = q.parentElement) {
+        if (q.scrollWidth > q.clientWidth + 2) {
+          var ox = getComputedStyle(q).overflowX;
+          if (ox === 'auto' || ox === 'scroll') out.push(q);
+        }
+        if (q === face) break;
+      }
+      return out;
+    }
     document.addEventListener('pointerdown', function (e) {
       if (!R || busy || R.done) return;
       var card = e.target.closest && e.target.closest('#card');
       if (!card || e.target.closest('a,button')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      var fc = e.target.closest('.face');
-      var sxEl = (e.target.closest && e.target.closest('.face')) ? e.target : null;
-      D = { sx: sxEl || null, sc: !!(fc && fc.dataset.sc === '1'), id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, drag: false, card: card, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0 };
+      var wasGliding = !!inert;
+      stopInert();
+      var face = visibleFace(card);
+      D = { face: face, vs: !!(face && face.scrollHeight > face.clientHeight + 2), hs: face ? hScrollers(e.target, face, e.clientX, e.clientY) : [],
+        mode: null, el: null, st: 0, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, drag: false, card: card,
+        lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0 };
+      if (wasGliding) { noClick = true; setTimeout(function () { noClick = false; }, 300); }
     });
     document.addEventListener('pointermove', function (e) {
       if (!D || e.pointerId !== D.id) return;
       var dx = e.clientX - D.x, dy = e.clientY - D.y;
-      if (!D.drag) {
-        /* carte longue : un geste plutôt vertical = défilement, on ne démarre pas le swipe */
-        /* formule qui déborde : un geste horizontal la fait défiler tant qu'elle n'est pas au bout */
-        if (D.sx && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy)) {
-          for (var q = D.sx; q && q !== D.card; q = q.parentElement) {
-            if (q.dataset && q.dataset.sx === '1') {
-              var mx = q.scrollWidth - q.clientWidth - 1;
-              if ((dx < 0 && q.scrollLeft < mx) || (dx > 0 && q.scrollLeft > 0)) { D = null; return; }
-            }
+      var now = performance.now(), dt = now - D.lt;
+      if (dt > 0) { D.vx = 0.6 * D.vx + 0.4 * ((e.clientX - D.lx) / dt); D.vy = 0.6 * D.vy + 0.4 * ((e.clientY - D.ly) / dt); }
+      D.lx = e.clientX; D.ly = e.clientY; D.lt = now;
+      if (!D.mode) {
+        if (Math.hypot(dx, dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 0.8) {
+          if (D.vs) { D.mode = 'v'; D.el = D.face; D.st = D.face.scrollTop; }
+        } else {
+          for (var i = 0; i < D.hs.length; i++) {
+            var q = D.hs[i], mx = q.scrollWidth - q.clientWidth - 1;
+            if ((dx < 0 && q.scrollLeft < mx) || (dx > 0 && q.scrollLeft > 0)) { D.mode = 'h'; D.el = q; D.st = q.scrollLeft; break; }
           }
         }
-        if (D.sc) {
-          if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx) * 0.7) { D = null; return; }
-          if (Math.abs(dx) < 14) return;
+        if (!D.mode) {
+          D.mode = 'drag'; D.drag = true;
+          D.card.classList.add('dragging');
+          var nx = $('#cardHost .card.nxt'); if (nx) nx.style.transition = 'none';
         }
-        if (Math.hypot(dx, dy) < 6) return;
-        D.drag = true;
-        D.card.classList.add('dragging');
-        var nx = $('#cardHost .card.nxt'); if (nx) nx.style.transition = 'none';
         try { D.card.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
+        D.x0 = e.clientX; D.y0 = e.clientY;
       }
-      var now = performance.now(), dt = now - D.lt;
-      if (dt > 0) { D.vx = 0.7 * D.vx + 0.3 * ((e.clientX - D.lx) / dt); D.vy = 0.7 * D.vy + 0.3 * ((e.clientY - D.ly) / dt); }
-      D.lx = e.clientX; D.ly = e.clientY; D.lt = now; D.dx = dx; D.dy = dy;
-      if (!raf) raf = requestAnimationFrame(frame);
       if (e.cancelable) e.preventDefault();
+      if (D.mode === 'v') { D.el.scrollTop = D.st - (e.clientY - D.y0); return; }
+      if (D.mode === 'h') { D.el.scrollLeft = D.st - (e.clientX - D.x0); return; }
+      D.dx = dx; D.dy = dy;
+      if (!raf) raf = requestAnimationFrame(frame);
     });
     function end(e) {
       if (!D || e.pointerId !== D.id) return;
       var d = D; D = null;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (d.mode === 'v' || d.mode === 'h') {
+        noClick = true; setTimeout(function () { noClick = false; }, 120);
+        if (e.type === 'pointerup' && performance.now() - d.lt < 80) glide(d.el, d.mode, d.mode === 'v' ? d.vy : d.vx);
+        return;
+      }
       if (!d.drag) return;
       noClick = true; setTimeout(function () { noClick = false; }, 120);
       var fling = Math.abs(d.vx) > 0.55 && Math.abs(d.dx) > 40 && (d.vx > 0) === (d.dx > 0);
@@ -1115,7 +1156,7 @@
     }
   }
 
-  FC.VERSION = 'v48';
+  FC.VERSION = 'v49';
   function refreshApp() {
     var done = function () { location.reload(); };
     var p = Promise.resolve();
