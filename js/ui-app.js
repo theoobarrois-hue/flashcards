@@ -25,9 +25,24 @@
     else location.hash = hash;
   }
   var SHUF = { on: false, rank: {} };
+  try { var sv = JSON.parse(localStorage.getItem('fc-shuf') || 'null'); if (sv && typeof sv === 'object') SHUF = { on: !!sv.on, rank: sv.rank || {} }; } catch (e) { /* ignore */ }
+  var shufT = 0;
+  function saveShuf() { clearTimeout(shufT); shufT = setTimeout(function () { try { localStorage.setItem('fc-shuf', JSON.stringify(SHUF)); } catch (e) { /* ignore */ } }, 300); }
+  /* progression d'un tour (connues / erreurs / terminé) gardée par jeu et par chapitre */
+  var RUNS = {};
+  try { RUNS = JSON.parse(localStorage.getItem('fc-runs') || '{}') || {}; } catch (e) { RUNS = {}; }
+  function runKey() { return R && R.kind === 'set' && !R.custom ? R.setId + '|' + R.tab : null; }
+  function saveRun() {
+    var k = runKey();
+    if (!k) return;
+    RUNS[k] = { ok: R.okN || 0, no: R.noN || 0, done: !!R.done, missed: (R.missed || []).map(function (e) { return e.cardId; }) };
+    try { localStorage.setItem('fc-runs', JSON.stringify(RUNS)); } catch (e) { /* ignore */ }
+  }
   function order(list) {
     if (!SHUF.on) return list;
-    list.forEach(function (e) { if (SHUF.rank[e.cardId] === undefined) SHUF.rank[e.cardId] = Math.random(); });
+    var add = false;
+    list.forEach(function (e) { if (SHUF.rank[e.cardId] === undefined) { SHUF.rank[e.cardId] = Math.random(); add = true; } });
+    if (add) saveShuf();
     return list.slice().sort(function (a, b) { return SHUF.rank[a.cardId] - SHUF.rank[b.cardId]; });
   }
   function entries(set, tab) {
@@ -49,7 +64,12 @@
     } else {
       var s = FC.set(route.id), tab = defaultTab(s);
       var list = entries(s, tab);
-      R = { kind: 'set', setId: s.id, tab: tab, list: list, idx: SHUF.on ? 0 : Math.min(Math.max(s.pos[tab] || 0, 0), Math.max(0, list.length - 1)), flipped: false, sig: '' };
+      R = { kind: 'set', setId: s.id, tab: tab, list: list, idx: Math.min(Math.max(s.pos[tab] || 0, 0), Math.max(0, list.length - 1)), flipped: false, sig: '' };
+      var rn = RUNS[s.id + '|' + tab];
+      if (rn) {
+        R.okN = rn.ok || 0; R.noN = rn.no || 0; R.done = !!rn.done && list.length > 0;
+        R.missed = (rn.missed || []).filter(function (id) { return FC.findCard(s, id); }).map(function (id) { return { setId: s.id, cardId: id }; });
+      }
     }
   }
   function onRoute() {
@@ -147,7 +167,7 @@
     else h = reviewView();
     m.innerHTML = h;
     if (route.v === 'lib') paintLibBody();
-    if (route.v === 'set' || route.v === 'errors' || route.v === 'dueRun') { R.sig = ''; paintCard(); }
+    if (route.v === 'set' || route.v === 'errors' || route.v === 'dueRun') { R.sig = ''; paintCard(); showTab(); }
     UI.typeset(m);
   }
 
@@ -291,6 +311,13 @@
       '<div id="segInfo"></div></div></div>';
   }
 
+  /* l'onglet du chapitre choisi reste visible dans la barre (elle ne revient pas au début) */
+  function showTab() {
+    var bar = $('#rvTabs'), on = bar && $('#rvTabs .seg.on');
+    if (!on) return;
+    var b = bar.getBoundingClientRect(), r = on.getBoundingClientRect();
+    bar.scrollLeft += (r.left - b.left) - (b.width - r.width) / 2;
+  }
   function cur() {
     var e = R && R.list[R.idx];
     if (!e) return null;
@@ -355,6 +382,7 @@
   function paintCard() {
     var host = $('#cardHost');
     if (!host || !R) return;
+    saveRun();
     var n = R.list.length;
     R.idx = Math.min(Math.max(R.idx, 0), Math.max(0, n - 1));
     var cc = cur();
@@ -413,7 +441,7 @@
       if (!s) { go('#/'); return; }
       R.list = entries(s, R.tab);
       var tabs = $('#rvTabs');
-      if (tabs) tabs.innerHTML = tabsHTML(s);
+      if (tabs) { var tsl = tabs.scrollLeft; tabs.innerHTML = tabsHTML(s); tabs.scrollLeft = tsl; }
       var tt = $('#rvTitle');
       if (tt) tt.textContent = s.title;
     } else if (R.kind === 'due') {
@@ -432,6 +460,7 @@
     if (!R) return;
     SHUF.on = !SHUF.on;
     SHUF.rank = {};
+    saveShuf();
     var curId = R.list[R.idx] && R.list[R.idx].cardId;
     if (R.kind === 'set' && !R.custom) R.list = entries(FC.set(R.setId), R.tab); else if (R.kind === 'due' || R.custom) R.list = order((R.base || R.list).filter(function (e) { var s = FC.set(e.setId); return s && FC.findCard(s, e.cardId); })); else R.list = order(FC.allErrors());
     var i = -1;
@@ -1156,7 +1185,7 @@
     }
   }
 
-  FC.VERSION = 'v49';
+  FC.VERSION = 'v50';
   function refreshApp() {
     var done = function () { location.reload(); };
     var p = Promise.resolve();
